@@ -21,7 +21,14 @@ TensorRT Engine Exploration API - Layer
 
 
 from .activations import *
-from typing import Dict, List
+from .attention_utils import (
+    parse_metadata,
+    detect_attention_fusion,
+    parse_quantization_info,
+    format_attention_info,
+    get_layer_implementation_details
+)
+from typing import Dict, List, Optional, Tuple
 import numpy as np
 
 
@@ -51,6 +58,9 @@ class Layer:
         self.total_io_size_bytes = self.inputs_size_bytes + self.outputs_size_bytes
         self._parse_weights()
         self.total_footprint_bytes = self.total_io_size_bytes + self.weights_size
+        
+        # Cache for parsed implementation details
+        self._implementation_details = None
 
     def _parse_constant(const):
         cnt = const['Count']
@@ -79,14 +89,108 @@ class Layer:
             self.bias_cnt = 0
             self.bias_type = None
             self.bias_size = 0
+    
+    @property
+    def implementation_details(self) -> Dict:
+        """
+        Get comprehensive implementation details for this layer.
+        Results are cached for performance.
+        
+        Returns:
+            Dictionary containing metadata, attention info, quantization info, etc.
+        """
+        if self._implementation_details is None:
+            self._implementation_details = get_layer_implementation_details(self.raw_dict)
+        return self._implementation_details
+    
+    @property
+    def is_attention_layer(self) -> bool:
+        """
+        Check if this layer implements attention operations.
+        
+        Returns:
+            True if this is an attention layer
+        """
+        return self.implementation_details['is_attention']
+    
+    @property
+    def attention_fusion_type(self) -> Optional[str]:
+        """
+        Get the type of attention fusion used (e.g., FlashAttention, Myelin-Fused).
+        
+        Returns:
+            String describing the fusion type, or None if not an attention layer
+        """
+        return self.implementation_details['fusion_type']
+    
+    @property
+    def quantization_info(self) -> Dict:
+        """
+        Get quantization information for this layer.
+        
+        Returns:
+            Dictionary containing quantization mode, precision, ranges, etc.
+        """
+        return self.implementation_details['quantization']
+    
+    @property
+    def parsed_metadata(self) -> Dict[str, str]:
+        """
+        Get parsed metadata as a dictionary.
+        
+        Returns:
+            Dictionary of metadata key-value pairs
+        """
+        return self.implementation_details['metadata']
 
     def tooltip(self):
-        tip = ""
+        """
+        Generate a tooltip string for this layer with enhanced information
+        about attention fusion, quantization, and metadata.
+        
+        Returns:
+            Formatted tooltip string with \n separators for display
+        """
+        tip_lines = []
+        
+        # Get implementation details
+        details = self.implementation_details
+        
+        # Add attention-specific information at the top if applicable
+        attention_info = format_attention_info(
+            self.raw_dict,
+            details['metadata'],
+            details['is_attention'],
+            details['fusion_type'],
+            details['quantization']
+        )
+        
+        if attention_info:
+            tip_lines.extend(attention_info)
+            tip_lines.append("--- Layer Details ---")
+        
+        # Add standard layer information
+        # Exclude certain keys that are too verbose or redundant
+        excluded_keys = {
+            'InputRegions', 'OutputRegions', 'Inputs', 'Outputs',
+            'ParameterType', 'LayerName', 'Metadata'  # Metadata is parsed separately
+        }
+        
         for key, value in sorted(self.raw_dict.items()):
-            if key not in ['InputRegions', 'OutputRegions', 'Inputs', 'Outputs',
-                    'ParameterType', 'LayerName']:
-                tip += f"{key}:{value}\\n"
-        return tip
+            if key not in excluded_keys:
+                # Special handling for TacticName - already shown in attention info
+                if key == 'TacticName' and attention_info:
+                    continue
+                
+                # Format the value for better readability
+                value_str = str(value)
+                if len(value_str) > 100:
+                    value_str = value_str[:97] + "..."
+                
+                tip_lines.append(f"{key}: {value_str}")
+        
+        # Join with \n for tooltip display (double backslash for proper escaping)
+        return "\\n".join(tip_lines)
 
     def __repr__(self):
         rep = f"Layer({self.name})"
