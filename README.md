@@ -13,6 +13,25 @@ Need enterprise support? NVIDIA global support is available for TensorRT with th
 
 Join the [TensorRT and Triton community](https://www.nvidia.com/en-us/deep-learning-ai/triton-tensorrt-newsletter/) and stay current on the latest product updates, bug fixes, content, best practices, and more.
 
+# Latest Release Highlights
+
+## TensorRT 10.14 GA (November 7, 2025)
+
+**Sample Changes:**
+- Replaced all pycuda usages with cuda-python APIs for better compatibility and latest GPU/CUDA support
+- Removed the efficientnet samples
+- Deprecated tensorflow_object_detection and efficientdet samples
+- Samples will no longer be released with the packages. The TensorRT GitHub repository will be the single source.
+
+**Parser Enhancements:**
+- Added support for the `Attention` operator
+- Improved refit for `ConstantOfShape` nodes
+
+**Demo Updates:**
+- demoDiffusion: Added support for the Cosmos-Predict2 text2image and video2world pipelines
+
+For a complete list of updates and changes, please refer to the [CHANGELOG](CHANGELOG.md).
+
 # Prebuilt TensorRT Python Package
 
 We provide the TensorRT Python package for an easy installation. \
@@ -225,6 +244,14 @@ For Linux platforms, we recommend that you generate a docker container for build
   - `BUILD_SAMPLES`: Specify if the samples should be built, for example [`ON`] | `OFF`.
   - `GPU_ARCHS`: GPU (SM) architectures to target. By default we generate CUDA code for all major SMs. Specific SM versions can be specified here as a quoted space-separated list to reduce compilation time and binary size. Table of compute capabilities of NVIDIA GPUs can be found [here](https://developer.nvidia.com/cuda-gpus). Examples: - NVidia A100: `-DGPU_ARCHS="80"` - RTX 50 series: `-DGPU_ARCHS="120"` - Multiple SMs: `-DGPU_ARCHS="80 120"`
   - `TRT_PLATFORM_ID`: Bare-metal build (unlike containerized cross-compilation). Currently supported options: `x86_64` (default).
+
+# Contributors
+
+We would like to thank the following contributors for their valuable contributions to TensorRT OSS:
+
+- **Blackbox** - Feature enhancements and improvements
+
+For contribution guidelines, please see our [Contribution Guide](CONTRIBUTING.md).
 
 # References
 
